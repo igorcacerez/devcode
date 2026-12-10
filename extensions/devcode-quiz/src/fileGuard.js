@@ -32,7 +32,8 @@ const CODE = /\.(py|pyw|pyi|ipynb|js|mjs|cjs|jsx|ts|tsx|html?|css|scss|sass|less
 const IGNORED_DIRS = new Set(['.expo', '.venv', 'venv', 'env', 'node_modules', '__pycache__', '.git', '.devcode', '.idea', '.pytest_cache', '.mypy_cache', 'bin', 'obj', 'out', 'dist', 'build', 'target']);
 const QUARANTINE_REASON = 'Commit sem assinatura do DEV CODE (feito fora da IDE)';
 
-const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const extOf = f => path.extname(f).toLowerCase();
+const sha = s =>crypto.createHash('sha256').update(s).digest('hex');
 const stripBom = b => (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) ? b.subarray(3) : b;
 
 function isGuarded(root, file) {
@@ -310,6 +311,32 @@ class FileGuard {
 		}
 	}
 
+	/** Pasta movida/renomeada pela IDE: os arquivos dela continuam confiáveis no novo lugar. */
+	moveFolder(oldDir, newDir) {
+		const oldPrefix = this.rel(oldDir) + '/';
+		for (const rel of Object.keys(this.manifest)) {
+			if (!rel.startsWith(oldPrefix)) { continue; }
+			const newFile = path.join(newDir, rel.slice(oldPrefix.length));
+			this.forget(path.join(this.root, rel));
+			if (fs.existsSync(newFile)) { this.accept(newFile, fs.readFileSync(newFile)); }
+		}
+	}
+
+	/** Esvazia o arquivo (troca de extensão) e registra o arquivo vazio. */
+	wipe(file) {
+		const empty = Buffer.alloc(0);
+		this.selfWrites.set(file, sha(empty));
+		try { fs.writeFileSync(file, empty); } catch { /* sem permissão */ }
+		if (isGuarded(this.root, file)) { this.accept(file, empty); }
+		// editor aberto com o arquivo: esvazia também o texto (senão salvar devolveria o código)
+		const doc = vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && path.resolve(d.uri.fsPath) === path.resolve(file));
+		if (doc && doc.getText().length) {
+			const edit = new vscode.WorkspaceEdit();
+			edit.replace(doc.uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), '');
+			vscode.workspace.applyEdit(edit).then(() => doc.save()).then(undefined, () => {});
+		}
+	}
+
 	scheduleManifestWrite() {
 		clearTimeout(this.manifestTimer);
 		this.manifestTimer = setTimeout(() => this.writeManifest(), 500);
@@ -474,17 +501,31 @@ class FileGuard {
 				for (const u of e.files) { this.createdByIde.add(u.fsPath); this.schedule(u.fsPath); }
 			}),
 			vscode.workspace.onDidRenameFiles(e => {
+				const changedExt = [];
 				for (const { oldUri, newUri } of e.files) {
+					const isDir = fs.existsSync(newUri.fsPath) && fs.statSync(newUri.fsPath).isDirectory();
+					if (isDir) { this.moveFolder(oldUri.fsPath, newUri.fsPath); continue; }
 					const oldRel = this.rel(oldUri.fsPath);
 					const known = this.manifest[oldRel] !== undefined;
 					this.forget(oldUri.fsPath);
-					// arquivo do aluno renomeado/movido: continua confiável
-					if (known && fs.existsSync(newUri.fsPath) && fs.statSync(newUri.fsPath).isFile()) {
+					if (!fs.existsSync(newUri.fsPath)) { continue; }
+					// trocar a extensão (ex.: .svg -> .html, .txt -> .py) apaga todo o conteúdo
+					if (extOf(oldUri.fsPath) !== extOf(newUri.fsPath) && (isGuarded(this.root, oldUri.fsPath) || isGuarded(this.root, newUri.fsPath))) {
+						this.wipe(newUri.fsPath);
+						changedExt.push(`${path.basename(oldUri.fsPath)} → ${path.basename(newUri.fsPath)}`);
+						continue;
+					}
+					// arquivo do aluno movido de pasta ou renomeado (mesma extensão): continua confiável
+					if (known) {
 						this.accept(newUri.fsPath, fs.readFileSync(newUri.fsPath));
 					} else {
-						// ex.: "codigo.txt" baixado e renomeado para "main.py"
 						this.schedule(newUri.fsPath);
 					}
+				}
+				if (changedExt.length) {
+					vscode.window.showWarningMessage(
+						`DEV CODE: não é permitido trocar a extensão de um arquivo. O conteúdo foi APAGADO: ${changedExt.join(', ')}. ` +
+						'Para usar outra linguagem, crie um arquivo novo e digite o código nele.', { modal: true });
 				}
 			}),
 			vscode.workspace.onDidDeleteFiles(e => e.files.forEach(u => this.forget(u.fsPath))),

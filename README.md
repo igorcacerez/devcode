@@ -88,6 +88,8 @@ Se o aluno **errar**, vê a resposta certa, espera alguns segundos e recebe **ou
 | IA (Copilot, chat, sugestões) | Removida do build e travada nas configurações |
 | Extensões | Sem marketplace, sem VSIX, sem carregar extensões pela linha de comando |
 | Terminal | Fecha se o aluno tentar `python -c`, abrir o REPL, gravar código com `echo > a.py`, abrir outro shell ou rodar o programa sem responder a pergunta. `pip install` e `npm install` são permitidos. |
+| Mover arquivos | Permitido **dentro** do DEV CODE: arrastar no Explorer ou botão direito > **Mover para Pasta…**. Mover pelo Windows Explorer exclui o arquivo |
+| Trocar a extensão | Renomear mudando a extensão (ex.: `.svg` → `.html`, `.js` → `.py`) **apaga todo o conteúdo** do arquivo |
 | Git pelo terminal | Bloqueado. Tudo é feito pelos botões **Enviar** e **Atualizar** |
 | Ferramentas de desenvolvedor, navegador embutido | Desativados |
 | Tema | Somente **DEV CODE Light** (vermelho) |

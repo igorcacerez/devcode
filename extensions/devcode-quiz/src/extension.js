@@ -287,6 +287,7 @@ function activate(context) {
 	require('./quarantine').registerQuarantine(context);
 	initProjects(context);
 	registerFileGuard(context);
+	context.subscriptions.push(vscode.commands.registerCommand('devcode.moveTo', (uri, uris) => require('./moveTo').moveTo(uri, uris)));
 	for (const folder of vscode.workspace.workspaceFolders || []) {
 		authorship.installHooks(folder.uri.fsPath, context.extensionPath)
 			.catch(err => console.warn('[DEV CODE hooks]', err));

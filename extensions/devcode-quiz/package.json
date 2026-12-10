@@ -141,6 +141,12 @@
         "category": "DEV CODE"
       },
       {
+        "command": "devcode.moveTo",
+        "title": "Mover para Pasta…",
+        "category": "DEV CODE",
+        "icon": "$(folder-opened)"
+      },
+      {
         "command": "devcode.prototype.newScreen",
         "title": "Nova Tela do Protótipo…",
         "category": "DEV CODE",
@@ -312,6 +318,11 @@
         }
       ],
       "explorer/context": [
+        {
+          "command": "devcode.moveTo",
+          "when": "workspaceFolderCount > 0 && !explorerResourceIsRoot",
+          "group": "7_modification@0"
+        },
         {
           "command": "devcode.prototype.newScreen",
           "when": "config.devcode.projectType == prototipo",

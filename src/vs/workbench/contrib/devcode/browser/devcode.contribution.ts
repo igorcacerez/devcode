@@ -51,6 +51,9 @@ class DevCodeClipboardGuard extends Disposable implements IWorkbenchContribution
 			const types = e.dataTransfer?.types ?? [];
 			// Arrastar dentro da própria IDE (mover arquivos no Explorer, abas) é permitido
 			const internal = types.includes('ResourceURLs') || types.includes('CodeFiles') || types.includes('CodeEditors');
+			if (internal) {
+				return;
+			}
 			if (types.includes('Files')) {
 				// Vindo do sistema: só mídia (imagem, áudio, vídeo) pode entrar
 				const files = Array.from(e.dataTransfer?.files ?? []);
